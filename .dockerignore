@@ -1,0 +1,6 @@
+.git
+.serena
+.DS_Store
+*.log
+tmp/
+vendor/bundle/

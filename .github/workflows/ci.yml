@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Ruby ${{ matrix.ruby }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby:
+          - "3.2"
+          - "3.3"
+          - "3.4"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+
+      - name: Verify TJIT loads and JIT is available
+        run: |
+          ruby -Ilib -e 'require "tjit"; puts TJIT::VERSION; abort "JIT unavailable" unless TJIT.jit_available?'
+
+      - name: Run test suite
+        run: |
+          ruby -Ilib:test -e 'Dir["test/test_*.rb"].sort.each { |f| require_relative f }'
+
+      - name: Run examples
+        run: |
+          test "$(ruby examples/sum_to_n.rb 100)" = "5050"
+          test "$(ruby examples/factorial.rb 5)" = "120"
+
+      - name: Run benchmark smoke test
+        run: |
+          ruby bench/benchmark.rb --program sum_to_n --n 100 --iterations 10 --warmup 1
+
+  docker:
+    name: Docker
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: |
+          docker build -t tjit .
+
+      - name: Run Docker test suite
+        run: |
+          docker run --rm tjit
